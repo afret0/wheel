@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strings"
+	"time"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
@@ -22,8 +24,36 @@ type BaseRpl[T any] struct {
 	Data    T      `json:"data"`
 }
 
+const errBodySnippetMax = 512
+
+var client = &http.Client{
+	Timeout: 10 * time.Second,
+	Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          512,
+		MaxIdleConnsPerHost:   128,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ExpectContinueTimeout: 1 * time.Second,
+	},
+}
+
+func statusError(resp *http.Response, url string) error {
+	snippet, _ := io.ReadAll(io.LimitReader(resp.Body, errBodySnippetMax+1))
+	suffix := ""
+	if len(snippet) > errBodySnippetMax {
+		snippet = snippet[:errBodySnippetMax]
+		suffix = "...(truncated)"
+	}
+	_ = resp.Body.Close()
+	return fmt.Errorf("statusCode is %v, url: %s, body: %s%s", resp.StatusCode, url, snippet, suffix)
+}
+
 func Post(ctx context.Context, ret interface{}, url string, body interface{}, headers ...http.Header) error {
 	lg := log.CtxLogger(ctx).WithField("url", url)
+	start := time.Now()
 
 	ctx, span := startClientSpan(ctx, "POST", url)
 
@@ -43,7 +73,6 @@ func Post(ctx context.Context, ret interface{}, url string, body interface{}, he
 		endClientSpan(span, 0, err)
 		return err
 	}
-	lg.Infof("req: %s", payloadJson)
 
 	payload := bytes.NewReader(payloadJson)
 	req, err := http.NewRequestWithContext(ctx, "POST", url, payload)
@@ -52,28 +81,26 @@ func Post(ctx context.Context, ret interface{}, url string, body interface{}, he
 		return err
 	}
 	req.Header = hd
-	resp, err := new(http.Client).Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		endClientSpan(span, 0, err)
 		return err
 	}
-	defer func() {
-		err = resp.Body.Close()
-	}()
 
 	if resp.StatusCode != 200 {
-		err = fmt.Errorf("statusCode is %v, url: %s", resp.StatusCode, url)
+		err = statusError(resp, url)
 		endClientSpan(span, resp.StatusCode, err)
 		return err
 	}
 
 	respBody, err := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
 	if err != nil {
 		endClientSpan(span, resp.StatusCode, err)
 		return err
 	}
 
-	lg.Infof("resp: %s", respBody)
+	lg.Infof("done, cost: %dms", time.Since(start).Milliseconds())
 
 	err = json.Unmarshal(respBody, ret)
 	if err != nil {
@@ -99,6 +126,7 @@ func MarshallUrlParams(url string, params map[string]string) string {
 
 func Get(ctx context.Context, ret interface{}, url string, headers ...http.Header) error {
 	lg := log.CtxLogger(ctx).WithField("url", url)
+	start := time.Now()
 
 	ctx, span := startClientSpan(ctx, "GET", url)
 
@@ -119,28 +147,26 @@ func Get(ctx context.Context, ret interface{}, url string, headers ...http.Heade
 	}
 	req.Header = hd
 
-	resp, err := new(http.Client).Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		endClientSpan(span, 0, err)
 		return err
 	}
-	defer func() {
-		_ = resp.Body.Close()
-	}()
 
 	if resp.StatusCode != 200 {
-		err = fmt.Errorf("statusCode is %v, url: %s", resp.StatusCode, url)
+		err = statusError(resp, url)
 		endClientSpan(span, resp.StatusCode, err)
 		return err
 	}
 
 	body, err := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
 	if err != nil {
 		endClientSpan(span, resp.StatusCode, err)
 		return err
 	}
 
-	lg.Infof("resp: %s", body)
+	lg.Infof("done, cost: %dms", time.Since(start).Milliseconds())
 
 	err = json.Unmarshal(body, ret)
 	if err != nil {

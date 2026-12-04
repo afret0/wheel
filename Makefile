@@ -1,4 +1,4 @@
-tag = v1.1.925
+tag = v1.1.926
 
 build:
 	git commit -am "build" && git push || true
