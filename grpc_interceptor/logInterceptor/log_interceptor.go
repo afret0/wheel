@@ -144,8 +144,11 @@ func Interceptor(opts ...*Option) grpc.UnaryServerInterceptor {
 		latencyT := endT.Sub(startT)
 
 		fields := logrus.Fields{
-			"res": resp,
 			"err": err,
+		}
+
+		if err != nil || tool.EnvEnabled("ENABLE_RES_LOG") {
+			fields["res"] = resp
 		}
 
 		if tool.EnvEnabled("ENABLE_CALLER") {

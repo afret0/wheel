@@ -4,12 +4,106 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/afret0/wheel/log"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
+
+func TestInterceptorOmitsResponseByDefault(t *testing.T) {
+	t.Setenv("ENABLE_RES_LOG", "false")
+
+	var output bytes.Buffer
+	logger := log.GetMiddleWareLogger()
+	originalOutput := logger.Out
+	logger.SetOutput(&output)
+	t.Cleanup(func() {
+		logger.SetOutput(originalOutput)
+	})
+
+	_, err := Interceptor()(context.Background(), "request", &grpc.UnaryServerInfo{
+		FullMethod: "/test.Service/Method",
+	}, func(context.Context, any) (any, error) {
+		return "response", nil
+	})
+	if err != nil {
+		t.Fatalf("interceptor returned error: %v", err)
+	}
+
+	var entry map[string]any
+	if err := json.Unmarshal(output.Bytes(), &entry); err != nil {
+		t.Fatalf("unmarshal log entry: %v", err)
+	}
+	if _, ok := entry["res"]; ok {
+		t.Fatal("res should not be logged by default")
+	}
+	if entry["req"] != "request" {
+		t.Fatalf("req = %v, want request", entry["req"])
+	}
+}
+
+func TestInterceptorLogsResponseWhenEnabled(t *testing.T) {
+	t.Setenv("ENABLE_RES_LOG", "true")
+
+	var output bytes.Buffer
+	logger := log.GetMiddleWareLogger()
+	originalOutput := logger.Out
+	logger.SetOutput(&output)
+	t.Cleanup(func() {
+		logger.SetOutput(originalOutput)
+	})
+
+	_, err := Interceptor()(context.Background(), "request", &grpc.UnaryServerInfo{
+		FullMethod: "/test.Service/Method",
+	}, func(context.Context, any) (any, error) {
+		return "response", nil
+	})
+	if err != nil {
+		t.Fatalf("interceptor returned error: %v", err)
+	}
+
+	var entry map[string]any
+	if err := json.Unmarshal(output.Bytes(), &entry); err != nil {
+		t.Fatalf("unmarshal log entry: %v", err)
+	}
+	if entry["res"] != "response" {
+		t.Fatalf("res = %v, want response", entry["res"])
+	}
+}
+
+func TestInterceptorKeepsResponseOnError(t *testing.T) {
+	t.Setenv("ENABLE_RES_LOG", "false")
+
+	var output bytes.Buffer
+	logger := log.GetMiddleWareLogger()
+	originalOutput := logger.Out
+	logger.SetOutput(&output)
+	t.Cleanup(func() {
+		logger.SetOutput(originalOutput)
+	})
+
+	_, err := Interceptor()(context.Background(), "request", &grpc.UnaryServerInfo{
+		FullMethod: "/test.Service/Method",
+	}, func(context.Context, any) (any, error) {
+		return "partial", errors.New("boom")
+	})
+	if err == nil {
+		t.Fatal("expected error from handler")
+	}
+
+	var entry map[string]any
+	if err := json.Unmarshal(output.Bytes(), &entry); err != nil {
+		t.Fatalf("unmarshal log entry: %v", err)
+	}
+	if entry["res"] != "partial" {
+		t.Fatalf("res = %v, want partial", entry["res"])
+	}
+	if entry["level"] != "error" {
+		t.Fatalf("level = %v, want error", entry["level"])
+	}
+}
 
 func TestInterceptorLogsCallerAndLatencyWhenEnabled(t *testing.T) {
 	t.Setenv("ENABLE_CALLER", "true")

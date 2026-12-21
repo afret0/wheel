@@ -41,7 +41,9 @@ func GrpcCtx(ctx context.Context) context.Context {
 
 	spanId := UUIDWithoutHyphen()
 	opId = fmt.Sprintf("%s-%s", opId, spanId)
-	logrus.Infof("convert opId: %s, caller: %s", opId, CallerInfo(2))
+	if EnvEnabled("ENABLE_CALLER") {
+		logrus.Infof("convert opId: %s, caller: %s", opId, CallerInfo(2))
+	}
 
 	md, ok := metadata.FromIncomingContext(ctx)
 	if !ok {
@@ -144,7 +146,9 @@ func RenewCtx(ctx context.Context) context.Context {
 	opId := OpId(ctx)
 	spanId := UUIDWithoutHyphen()
 	opId = fmt.Sprintf("%s-%s", opId, spanId)
-	logrus.Infof("convert opId: %s, caller: %s", opId, CallerInfo(2))
+	if EnvEnabled("ENABLE_CALLER") {
+		logrus.Infof("convert opId: %s, caller: %s", opId, CallerInfo(2))
+	}
 
 	return DetachCtx(ctx, opId)
 }
@@ -165,7 +169,9 @@ func DetachCtx(ctx context.Context, opId string) context.Context {
 func ConvertOpId(opId string) string {
 	spanId := UUIDWithoutHyphen()
 	opId = fmt.Sprintf("%s:%s", opId, spanId)
-	logrus.Infof("convert opId: %s, caller: %s", opId, CallerInfo(2))
+	if EnvEnabled("ENABLE_CALLER") {
+		logrus.Infof("convert opId: %s, caller: %s", opId, CallerInfo(2))
+	}
 	return opId
 }
 

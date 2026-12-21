@@ -174,9 +174,12 @@ func LoggerMiddleware(opts ...*Option) gin.HandlerFunc {
 		}
 
 		fields := logrus.Fields{
-			"res":        blw.body.String(),
 			"uid":        uid,
 			"statusCode": statusCode,
+		}
+
+		if statusCode >= 400 || tool.EnvEnabled("ENABLE_RES_LOG") {
+			fields["res"] = blw.body.String()
 		}
 
 		switch {

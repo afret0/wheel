@@ -88,12 +88,8 @@ func (c *CacheInterceptor) Interceptor(ctx context.Context, req interface{}, inf
 		k := fmt.Sprintf("%s:%s:%s:%s", c.prefix, info.FullMethod, mdMD5, string(reqB))
 
 		cacheResS, err := c.redis.Get(ctx, k).Result()
-		if err != nil {
-			if !errors.Is(err, redis.Nil) {
-				lg.Errorf("读取缓存失败, err: %+v", err)
-			} else {
-				lg.Info("缓存未命中")
-			}
+		if err != nil && !errors.Is(err, redis.Nil) {
+			lg.Errorf("读取缓存失败, err: %+v", err)
 		}
 
 		if cacheResS != "" {

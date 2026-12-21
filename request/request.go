@@ -14,7 +14,6 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 
-	"github.com/afret0/wheel/log"
 	"github.com/afret0/wheel/tool"
 )
 
@@ -52,9 +51,6 @@ func statusError(resp *http.Response, url string) error {
 }
 
 func Post(ctx context.Context, ret interface{}, url string, body interface{}, headers ...http.Header) error {
-	lg := log.CtxLogger(ctx).WithField("url", url)
-	start := time.Now()
-
 	ctx, span := startClientSpan(ctx, "POST", url)
 
 	opId := tool.ConvertOpId(tool.OpId(ctx))
@@ -100,8 +96,6 @@ func Post(ctx context.Context, ret interface{}, url string, body interface{}, he
 		return err
 	}
 
-	lg.Infof("done, cost: %dms", time.Since(start).Milliseconds())
-
 	err = json.Unmarshal(respBody, ret)
 	if err != nil {
 		endClientSpan(span, resp.StatusCode, err)
@@ -125,9 +119,6 @@ func MarshallUrlParams(url string, params map[string]string) string {
 }
 
 func Get(ctx context.Context, ret interface{}, url string, headers ...http.Header) error {
-	lg := log.CtxLogger(ctx).WithField("url", url)
-	start := time.Now()
-
 	ctx, span := startClientSpan(ctx, "GET", url)
 
 	opId := tool.OpId(ctx)
@@ -165,8 +156,6 @@ func Get(ctx context.Context, ret interface{}, url string, headers ...http.Heade
 		endClientSpan(span, resp.StatusCode, err)
 		return err
 	}
-
-	lg.Infof("done, cost: %dms", time.Since(start).Milliseconds())
 
 	err = json.Unmarshal(body, ret)
 	if err != nil {

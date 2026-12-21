@@ -69,7 +69,7 @@ func TestLargeErrorBodyTruncated(t *testing.T) {
 	}
 }
 
-func TestSuccessLogsDoneWithoutBody(t *testing.T) {
+func TestSuccessSilentWithoutBodyLeak(t *testing.T) {
 	hook := &captureHook{}
 	logger := log.GetLogger()
 	logger.AddHook(hook)
@@ -88,16 +88,12 @@ func TestSuccessLogsDoneWithoutBody(t *testing.T) {
 		t.Fatalf("Get: %v", err)
 	}
 
-	doneCount := 0
 	for _, m := range hook.all() {
 		if strings.Contains(m, "reqSecretMarker") || strings.Contains(m, "respSecretMarker") {
 			t.Fatalf("body leaked into log: %q", m)
 		}
 		if strings.HasPrefix(m, "done, cost:") {
-			doneCount++
+			t.Fatalf("success should be silent, got: %q", m)
 		}
-	}
-	if doneCount != 2 {
-		t.Fatalf("done lines = %d, want 2", doneCount)
 	}
 }
