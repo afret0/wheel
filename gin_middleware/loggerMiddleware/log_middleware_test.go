@@ -26,7 +26,7 @@ func requestLogEntry(t *testing.T, status int, resEnabled string) map[string]any
 
 	r := gin.New()
 	r.Use(LoggerMiddleware())
-	r.GET("/t", func(c *gin.Context) {
+	r.POST("/t", func(c *gin.Context) {
 		c.String(status, "resBody")
 	})
 
