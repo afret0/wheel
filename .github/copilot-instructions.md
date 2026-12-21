@@ -12,7 +12,7 @@ wheel 是 keke 系服务共用的 Go 框架库（`github.com/afret0/wheel`），
 开关统一走 `tool.EnvEnabled`（真值 `true/TRUE/1/yes/YES`）：
 
 - `ENABLE_RES_LOG`：开时 request log 才携带完整 `res`（gRPC logInterceptor + gin loggerMiddleware）。**错误请求恒带 res，不受开关限制**：gRPC 侧 `err != nil`，gin 侧 HTTP status >= 400（业务错误是 HTTP 200 + code:0，不算在内）。
-- `ENABLE_CALLER`：request log 带 caller/latency；开时 `tool.GrpcCtx/RenewCtx/ConvertOpId` 才打 convert opId 日志。
+- `ENABLE_CALLER`：request log 带 caller/latency。convert opId 日志已彻底删除（2026-12-21 用户拍板），`tool.GrpcCtx/RenewCtx/ConvertOpId` 不再打任何日志，不要再加回。
 - `TRACE`：otel 上报；`ENABLE_REPORT_TO_EMAIL` / `ENABLE_REPANIC`：panic 邮件上报 / repanic。
 - 历史开关保持原样：`DEBUD=TRUE`（pubSub 消费者调试日志，拼写是历史契约不要纠正）、`RepositoryCacheOption.Debug`（db 缓存命中日志）。
 
